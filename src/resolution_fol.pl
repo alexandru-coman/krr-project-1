@@ -4,9 +4,14 @@
 
 prove_fol(FilePath, Result, OpsCount, Trace) :-
     parse_kb_file(FilePath, RawClauses),
-    index_and_convert_clauses(RawClauses, 1, Clauses),
-    length(Clauses, MaxId),
+    index_and_convert_clauses(RawClauses, 1, Indexed),
+    length(Indexed, MaxId), drop_pure(Indexed, Clauses),
     fol_loop(Clauses, MaxId, [], 0, OpsCount, Result, Trace).
+
+drop_pure(Clauses, Kept) :-
+    findall(clause(I, Ls), (member(clause(I, Ls), Clauses), forall(member(L, Ls), (member(clause(_, O), Clauses),
+        copy_term(O, F), member(M, F), opposite_atoms(L, M, A1, A2), \+ \+ unify_with_occurs_check(A1, A2)))), Kept0),
+    ( length(Kept0, N), length(Clauses, N) -> Kept = Clauses ; drop_pure(Kept0, Kept) ).
 
 index_and_convert_clauses([], _, []).
 index_and_convert_clauses([RawClause | Rest], Id, [clause(Id, PrologClause) | RestIndexed]) :-

@@ -10,8 +10,12 @@ prove_propositional(FilePath, Result, OpsCount, Trace) :-
 
 preprocess_clauses(RawClauses, IndexedClauses) :-
     findall(Sorted, (member(Raw, RawClauses), sort(Raw, Sorted), \+ is_tautology(Sorted)), Cleaned),
-    drop_subsumed(Cleaned, Filtered),
+    drop_subsumed(Cleaned, NoSubsumed), drop_pure(NoSubsumed, Filtered),
     index_clauses(Filtered, 1, IndexedClauses).
+
+drop_pure(Clauses, Kept) :-
+    findall(C, (member(C, Clauses), forall(member(L, C), (opposite_lit(L, N), member(O, Clauses), memberchk(N, O)))), Kept0),
+    ( Kept0 == Clauses -> Kept = Clauses ; drop_pure(Kept0, Kept) ).
 
 is_tautology(Clause) :-
     member(pos(Atom), Clause), member(neg(Atom), Clause), !.

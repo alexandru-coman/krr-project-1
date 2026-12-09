@@ -149,7 +149,7 @@ def build_pdf():
     ]))
 
     story.append(Paragraph("1.c) Automatic FOL Resolution Evaluation", h2_style))
-    story.append(Paragraph("The First-Order Logic resolution algorithm was implemented in Prolog (<i>resolution_fol.pl</i>), featuring standardizing apart, Robinson unification (MGU), factoring, and subsumption. The execution results on the test instances are summarized below:", body_style))
+    story.append(Paragraph("The First-Order Logic resolution algorithm was implemented in Prolog (<i>resolution_fol.pl</i>), featuring standardizing apart, Robinson unification (MGU), factoring, subsumption, and pure literal elimination (a clause is dropped if one of its literals has no unifiable complementary literal in any clause; no literal is pure in these benchmarks). The execution results on the test instances are summarized below:", body_style))
 
     fol_table_data = [
         ["Test Instance", "Formula Description", "Result", "Ops Done"],
@@ -163,13 +163,13 @@ def build_pdf():
     story.append(Spacer(1, 4))
 
     story.append(Paragraph("1.d) Propositional Resolution & Optimizations", h2_style))
-    story.append(Paragraph("The propositional resolution prover (<i>resolution_prop.pl</i>) implements three critical optimizations from course slide C5 p.6: (1) <b>Tautology Elimination</b> ({L, &not;L} discarded), (2) <b>Subsumption Elimination</b> (if C1 &sube; C2, C2 dropped), and (3) <b>Repeated Resolution Prevention</b> (clause index pairs and pivot are tracked to avoid redundant operations).", body_style))
+    story.append(Paragraph("The propositional resolution prover (<i>resolution_prop.pl</i>) implements four optimizations from course slide C5 p.6: (1) <b>Tautology Elimination</b> ({L, &not;L} discarded), (2) <b>Subsumption Elimination</b> (if C1 &sube; C2, C2 dropped), (3) <b>Pure Literal Elimination</b> (if &not;L occurs in no clause, every clause containing L is dropped, repeated until a fixpoint), and (4) <b>Repeated Resolution Prevention</b> (clause index pairs and pivot are tracked to avoid redundant operations).", body_style))
 
     prop_table_data = [
         ["No.", "Propositional CNF Formula", "Result", "Ops", "Status"],
-        ["i", "(¬a or b) and (c or d) and (¬d or b) and ¬b and (¬c or b) and e and (f or a or b or ¬f)", "refutation_success", "5", "UNSAT"],
-        ["ii", "(¬b or a) and (¬a or b or e) and (a or ¬e) and ¬a and e", "refutation_success", "3", "UNSAT"],
-        ["iii", "(¬a or b) and (c or f) and ¬c and (¬f or b) and (¬c or b)", "refutation_failure", "2", "SAT"],
+        ["i", "(¬a or b) and (c or d) and (¬d or b) and ¬b and (¬c or b) and e and (f or a or b or ¬f)", "refutation_success", "4", "UNSAT"],
+        ["ii", "(¬b or a) and (¬a or b or e) and (a or ¬e) and ¬a and e", "refutation_success", "2", "UNSAT"],
+        ["iii", "(¬a or b) and (c or f) and ¬c and (¬f or b) and (¬c or b)", "refutation_failure", "0", "SAT"],
         ["iv", "(a or b) and (¬a or ¬b) and c", "refutation_failure", "2", "SAT"],
         ["v", "(a or ¬b) and (b or ¬c) and ¬c", "refutation_failure", "0", "SAT"]
     ]

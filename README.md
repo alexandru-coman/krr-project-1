@@ -12,8 +12,8 @@
 C:/Users/legio/Projects/KRR/Project 1/
 ├── src/                          # Core Prolog implementations (NO explanatory comments as mandated)
 │   ├── parser.pl                 # Strict DCG grammar parser for canonical CNF and FOL terms
-│   ├── resolution_prop.pl        # Propositional resolution prover with optimizations (C5 p.6)
-│   ├── resolution_fol.pl         # First-Order Logic resolution theorem prover
+│   ├── resolution_prop.pl        # Propositional resolution prover with optimizations (C5 p.6, incl. pure literals)
+│   ├── resolution_fol.pl         # First-Order Logic resolution theorem prover (with pure literal elimination)
 │   ├── davis_putnam.pl           # Davis-Putnam SAT solver (with • operation & 2 strategies)
 │   └── main.pl                   # Automated test suite runner
 ├── gui/

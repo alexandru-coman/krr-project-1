@@ -118,6 +118,7 @@ The First-Order Logic resolution procedure was implemented in SWI-Prolog (`resol
 * Variable isolation and standardizing apart (`copy_term`).
 * Most General Unifier (MGU) computation via unification.
 * Subsumption detection and factoring.
+* Pure literal elimination: a clause is discarded during preprocessing if one of its literals has no complementary literal (of opposite sign) unifiable with it in any clause, renamed apart. A pure literal can never be resolved away, so such a clause cannot contribute to deriving $\Box$. The check is iterated to a fixpoint (in the four benchmarks below no literal is pure, so the results are unchanged).
 
 #### Test Results:
 1. **User Own Example (`s1_fol_own.txt`):**
@@ -144,30 +145,31 @@ The First-Order Logic resolution procedure was implemented in SWI-Prolog (`resol
 The propositional resolution engine (`resolution_prop.pl`) operates in accordance with Brachman & Levesque (2004, Chapter 4), augmented with the required optimizations from course slide C5 page 6:
 1. **Tautology Elimination:** Any clause containing complementary literals $\{L, \neg L\}$ is discarded during preprocessing and upon derivation, as it evaluates unconditionally to true and provides no constraint.
 2. **Subsumption Elimination:** If clause $C_1 \subseteq C_2$, then $C_2$ is strictly weaker and can be discarded without sacrificing completeness.
-3. **Repeated Resolution Avoidance:** The algorithm tracks the triplet of indices and the pivot literal $(Id_1, Id_2, \text{Pivot})$. A resolution operation is never performed more than once on the same clause pair with respect to the same literal.
-4. **Heuristic Pair Selection:** Prioritizes unit clauses and shortest clause pairs to accelerate refutation discovery.
+3. **Pure Literal Elimination:** If a literal $L$ appears in the clause set but $\neg L$ appears in no clause, every clause containing $L$ is discarded during preprocessing: $L$ can never be resolved away, so these clauses cannot take part in a refutation. Removal is repeated until a fixpoint is reached, since discarding clauses can make further literals pure. Unsatisfiability is preserved.
+4. **Repeated Resolution Avoidance:** The algorithm tracks the triplet of indices and the pivot literal $(Id_1, Id_2, \text{Pivot})$. A resolution operation is never performed more than once on the same clause pair with respect to the same literal.
+5. **Heuristic Pair Selection:** Prioritizes unit clauses and shortest clause pairs to accelerate refutation discovery.
 
 #### Evaluation on Mandatory Test Sets:
 * **Example (i):** $(\neg a \lor b) \land (c \lor d) \land (\neg d \lor b) \land \neg b \land (\neg c \lor b) \land e \land (f \lor a \lor b \lor \neg f)$
   * *Result:* `refutation_success` (Unsatisfiable)
-  * *Resolution Operations:* **5**
-  * *Trace:* Clause $(f \lor a \lor b \lor \neg f)$ is recognized as a tautology and eliminated. Unit propagation on $\neg b$ forces $\neg a$, $\neg d$, $\neg c$. Resolving with $(c \lor d)$ yields the empty clause $\Box$.
+  * *Resolution Operations:* **4**
+  * *Trace:* Clause $(f \lor a \lor b \lor \neg f)$ is recognized as a tautology and eliminated. Literals $\neg a$ and $e$ are pure, so $(\neg a \lor b)$ and $e$ are discarded. On the remaining set, resolving $\neg b$ with $(\neg d \lor b)$ and $(\neg c \lor b)$ forces $\neg d$ and $\neg c$; resolving with $(c \lor d)$ yields $c$ and then the empty clause $\Box$.
 * **Example (ii):** $(\neg b \lor a) \land (\neg a \lor b \lor e) \land (a \lor \neg e) \land \neg a \land e$
   * *Result:* `refutation_success` (Unsatisfiable)
-  * *Resolution Operations:* **3**
-  * *Trace:* Resolving $(a \lor \neg e)$ with $e$ yields $a$. Resolving $a$ with $\neg a$ produces $\Box$.
+  * *Resolution Operations:* **2**
+  * *Trace:* $\neg a$ subsumes $(\neg a \lor b \lor e)$, after which $\neg b$ becomes pure and $(\neg b \lor a)$ is discarded. Resolving $(a \lor \neg e)$ with $\neg a$ yields $\neg e$. Resolving $\neg e$ with $e$ produces $\Box$.
 * **Example (iii):** $(\neg a \lor b) \land (c \lor f) \land \neg c \land (\neg f \lor b) \land (\neg c \lor b)$
   * *Result:* `refutation_failure` (Satisfiable)
-  * *Resolution Operations:* **2**
-  * *Discussion:* The clause set has a satisfying model $\{b = \text{true}, c = \text{false}, f = \text{true}\}$. The resolution closure terminates without deriving $\Box$.
+  * *Resolution Operations:* **0**
+  * *Discussion:* The clause set has a satisfying model $\{b = \text{true}, c = \text{false}, f = \text{true}\}$. Pure literal elimination empties the set during preprocessing: $b$ is pure (removing the three clauses containing $b$), then $f$ becomes pure (removing $(c \lor f)$), then $\neg c$ becomes pure. No resolution step is needed.
 * **Example (iv):** $(a \lor b) \land (\neg a \lor \neg b) \land c$
   * *Result:* `refutation_failure` (Satisfiable)
   * *Resolution Operations:* **2**
-  * *Discussion:* Satisfiable under $\{a = \text{true}, b = \text{false}, c = \text{true}\}$ or $\{a = \text{false}, b = \text{true}, c = \text{true}\}$.
+  * *Discussion:* Literal $c$ is pure and its unit clause is discarded during preprocessing; the two remaining resolutions only produce tautologies. Satisfiable under $\{a = \text{true}, b = \text{false}, c = \text{true}\}$ or $\{a = \text{false}, b = \text{true}, c = \text{true}\}$.
 * **Example (v):** $(a \lor \neg b) \land (b \lor \neg c) \land \neg c$
   * *Result:* `refutation_failure` (Satisfiable)
   * *Resolution Operations:* **0**
-  * *Discussion:* Literal $a$ is pure (appears only positively). Literal $\neg c$ is pure (appears only negatively). The set is immediately satisfied by $\{a = \text{false}, b = \text{false}, c = \text{false}\}$ with 0 resolutions.
+  * *Discussion:* $\neg c$ subsumes $(b \lor \neg c)$. Literal $a$ is pure (appears only positively) and literal $\neg c$ is pure (appears only negatively), so pure literal elimination empties the set. It is satisfied by $\{a = \text{true}, b = \text{false}, c = \text{false}\}$ with 0 resolutions.
 
 ---
 
@@ -333,8 +335,12 @@ prove_propositional(FilePath, Result, OpsCount, Trace) :-
 
 preprocess_clauses(RawClauses, IndexedClauses) :-
     findall(Sorted, (member(Raw, RawClauses), sort(Raw, Sorted), \+ is_tautology(Sorted)), Cleaned),
-    drop_subsumed(Cleaned, Filtered),
+    drop_subsumed(Cleaned, NoSubsumed), drop_pure(NoSubsumed, Filtered),
     index_clauses(Filtered, 1, IndexedClauses).
+
+drop_pure(Clauses, Kept) :-
+    findall(C, (member(C, Clauses), forall(member(L, C), (opposite_lit(L, N), member(O, Clauses), memberchk(N, O)))), Kept0),
+    ( Kept0 == Clauses -> Kept = Clauses ; drop_pure(Kept0, Kept) ).
 
 is_tautology(Clause) :-
     member(pos(Atom), Clause), member(neg(Atom), Clause), !.
@@ -400,9 +406,14 @@ subsumed_by_any(Resolvent, Clauses) :-
 
 prove_fol(FilePath, Result, OpsCount, Trace) :-
     parse_kb_file(FilePath, RawClauses),
-    index_and_convert_clauses(RawClauses, 1, Clauses),
-    length(Clauses, MaxId),
+    index_and_convert_clauses(RawClauses, 1, Indexed),
+    length(Indexed, MaxId), drop_pure(Indexed, Clauses),
     fol_loop(Clauses, MaxId, [], 0, OpsCount, Result, Trace).
+
+drop_pure(Clauses, Kept) :-
+    findall(clause(I, Ls), (member(clause(I, Ls), Clauses), forall(member(L, Ls), (member(clause(_, O), Clauses),
+        copy_term(O, F), member(M, F), opposite_atoms(L, M, A1, A2), \+ \+ unify_with_occurs_check(A1, A2)))), Kept0),
+    ( length(Kept0, N), length(Clauses, N) -> Kept = Clauses ; drop_pure(Kept0, Kept) ).
 
 index_and_convert_clauses([], _, []).
 index_and_convert_clauses([RawClause | Rest], Id, [clause(Id, PrologClause) | RestIndexed]) :-
