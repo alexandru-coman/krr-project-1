@@ -1,12 +1,12 @@
 # Ghid Complet pentru Colocviu — Plan de Memorare & Explicații Linie cu Linie (KRR Project 1)
 
-> **Notă:** Acest fișier este strict ghidul tău de studiu pentru proba orală (nu intră în PDF-ul de predare și nu încalcă regula „fără comentarii în `src/`”). Numerotarea liniilor corespunde exact codului final minimal (`310` de linii în modulele de algoritmi).
+> **Notă:** Acest fișier este strict ghidul tău de studiu pentru proba orală (nu intră în PDF-ul de predare și nu încalcă regula „fără comentarii în `src/`”). Numerotarea liniilor corespunde exact codului final minimal (`319` linii în modulele de algoritmi).
 
 ---
 
 ## 0. Cum înveți totul în ~25 de minute (Plan în 3 treceri)
 
-Nu încerca să tocești cele `310` de linii cuvânt cu cuvânt — **la colocviu ai codul deschis pe ecran**. Trebuie doar să știi să citești orice bloc de pe ecran și să explici *de ce* există.
+Nu încerca să tocești cele `319` linii cuvânt cu cuvânt — **la colocviu ai codul deschis pe ecran**. Trebuie doar să știi să citești orice bloc de pe ecran și să explici *de ce* există.
 
 ### Trecerea 1 (5 min): Reține cele 7 „cărămizi” Prolog
 Aproape toate liniile din proiect sunt combinații din exact aceste 7 piese:
@@ -20,8 +20,8 @@ Aproape toate liniile din proiect sunt combinații din exact aceste 7 piese:
 
 ### Trecerea 2 (10 min): Reține „povestea în 4 pași” a fiecărui fișier
 * **`src/parser.pl` (52 linii):** Gramatică minimă pe input valid (`and`, `or`, `not ` cu `space1`, paranteze opționale `(...)`, `_` și whitespace standard) $\rightarrow$ scoate liste de `pos(Term)` / `neg(Term)` cu `var(Name)` pentru litere mari.
-* **`src/resolution_prop.pl` (69 linii):** Curăț dublurile, tautologiile și clauzele subsumate (`preprocess_clauses`) $\rightarrow$ iau mereu cea mai scurtă pereche neîncercată (`pick_shortest_pair`) $\rightarrow$ tai pivotul și sortez (`resolve_on_pivot`) $\rightarrow$ `[]` e succes; altfel elimin ce subsumează rezolventul și continui (`Trace` în ordine `1..N`).
-* **`src/resolution_fol.pl` (72 linii):** Convertesc `var('X')` în variabile Prolog izolate per clauză (`index_and_convert_clauses` + `convert_terms`) $\rightarrow$ aleg cea mai scurtă pereche unificabilă (`unify_with_occurs_check`) $\rightarrow$ extrag și șterg literalii dintr-o singură trecere cu `nth1/4`, deduplic literalii identici cu `sort/2` $\rightarrow$ verific `[]` sau subsumpția (`numbervars` + `subset`).
+* **`src/resolution_prop.pl` (73 linii):** Curăț dublurile, tautologiile, clauzele subsumate și clauzele cu literali puri (`preprocess_clauses` + `drop_pure`) $\rightarrow$ iau mereu cea mai scurtă pereche neîncercată (`pick_shortest_pair`) $\rightarrow$ tai pivotul și sortez (`resolve_on_pivot`) $\rightarrow$ `[]` e succes; altfel elimin ce subsumează rezolventul și continui (`Trace` în ordine `1..N`).
+* **`src/resolution_fol.pl` (77 linii):** Convertesc `var('X')` în variabile Prolog izolate per clauză (`index_and_convert_clauses` + `convert_terms`) și scot clauzele cu literali puri (`drop_pure`, niciun literal opus nu unifică) $\rightarrow$ aleg cea mai scurtă pereche unificabilă (`unify_with_occurs_check`) $\rightarrow$ extrag și șterg literalii dintr-o singură trecere cu `nth1/4`, deduplic literalii identici cu `sort/2` $\rightarrow$ verific `[]` sau subsumpția (`numbervars` + `subset`).
 * **`src/davis_putnam.pl` (117 linii):** Curăț clauzele (`simplify_clauses`) $\rightarrow$ testez pe rând: `[]` (`unsat`), listă goală (`sat`), **Unit / Pure** (împart același `propagate_unit`, cu prioritate Unit $\rightarrow$ Pure), **Glonț `•`** (elimin pivotul ales cu `moms`/`dlis` combinând `+` cu `-`, iar la întoarcere completez atomii rămași din `Cleaned \ [Pivot]` înainte de `infer_pivot_value`).
 
 ### Trecerea 3 (10 min): Parcurge liniile de mai jos + Auto-testul din Secțiunea 7
@@ -32,7 +32,7 @@ Aproape toate liniile din proiect sunt combinații din exact aceste 7 piese:
 1. **Deschizi proiectul în VS Code:** `C:\Users\legio\Projects\KRR\Project 1`.
 2. **Rulezi toate cele 15 teste dintr-un click** (`Terminal -> Run Test Task` sau `swipl -s src/main.pl -g "run_all, halt."`).
 3. **Deschizi GUI-ul** (`Ctrl+Shift+B` sau `python gui/app.py`) și arăți cele 3 tab-uri:
-   * Tab 1 (*Prop*): încarci Exemplele `1–5` (`5, 3, 2, 2, 0` operații, pașii în ordine `Pasul 1 ... Pasul N`).
+   * Tab 1 (*Prop*): încarci Exemplele `1–5` (`4, 2, 0, 2, 0` operații, pașii în ordine `Pasul 1 ... Pasul N`).
    * Tab 2 (*FOL*): arăți exemplul propriu (*Alex absolvent*, `10` operații, `8` pași în trace) + cele 3 exemple din curs (`C3 p.30`, `C3 p.33`, `C4 p.12`).
    * Tab 3 (*Davis-Putnam*): arăți **Compare Both Strategies Side-by-Side** pe Exemplul 1 (`YES`) și Exemplul 2 (`NOT`).
 
@@ -41,13 +41,14 @@ Aproape toate liniile din proiect sunt combinații din exact aceste 7 piese:
 ## 2. Explicația rezultatelor celor 15 teste
 
 ### Subiectul 1 — Rezoluție Propozițională (`tests/s1_prop_1..5.txt`)
-* **`s1_prop_1.txt`** $\rightarrow$ `refutation_success`, **5 ops**, **5 trace steps**: `(f or a or b or not f)` e tautologie și dispare la preprocesare; unitatea `not b` declanșează lanțul până la `[]`.
-* **`s1_prop_2.txt`** $\rightarrow$ `refutation_success`, **3 ops**, **3 trace steps**: contradicție derivată din `(a or not e)` cu `e` și `not a`.
-* **`s1_prop_3.txt`** $\rightarrow$ `refutation_failure`, **2 ops**, **2 trace steps** (SAT): `(c or f)` + `not c` $\rightarrow$ `[f]`, `[f]` + `(not f or b)` $\rightarrow$ `[b]`, apoi `[b]` subsumează `(not c or b)`; nu mai există literali complementari.
-* **`s1_prop_4.txt`** $\rightarrow$ `refutation_failure`, **2 ops**, **0 trace steps** (SAT): `(a or b)` cu `(not a or not b)` produce două tautologii (`[b, not b]` și `[a, not a]`). Cele 2 operații se contorizează (`Ops = 2`), dar tautologiile sunt aruncate și nu intră în `Trace`.
-* **`s1_prop_5.txt`** $\rightarrow$ `refutation_failure`, **0 ops**, **0 trace steps** (SAT): `[not c]` subsumează `[b, not c]` din preprocesare; rămân `[a, not b]` și `[not c]`, fără perechi complementare.
+* **`s1_prop_1.txt`** $\rightarrow$ `refutation_success`, **4 ops**, **4 trace steps**: `(f or a or b or not f)` e tautologie și dispare la preprocesare; `not a` și `e` sunt literali puri, deci `(not a or b)` și `e` dispar și ele; rămân `(c or d)`, `(not d or b)`, `not b`, `(not c or b)`, iar unitatea `not b` declanșează lanțul până la `[]`.
+* **`s1_prop_2.txt`** $\rightarrow$ `refutation_success`, **2 ops**, **2 trace steps**: `not a` subsumează `(not a or b or e)`, după care `not b` devine pur și `(not b or a)` dispare; din `(a or not e)` cu `not a` $\rightarrow$ `[not e]`, apoi cu `e` $\rightarrow$ `[]`.
+* **`s1_prop_3.txt`** $\rightarrow$ `refutation_failure`, **0 ops**, **0 trace steps** (SAT): `b` e pur $\rightarrow$ dispar cele 3 clauze cu `b`; apoi `f` devine pur $\rightarrow$ dispare `(c or f)`; apoi `not c` devine pur $\rightarrow$ dispare `not c`. Mulțimea rămâne vidă, deci SAT fără nicio rezoluție (`drop_pure` se repetă până la punct fix).
+* **`s1_prop_4.txt`** $\rightarrow$ `refutation_failure`, **2 ops**, **0 trace steps** (SAT): `c` e pur și dispare la preprocesare; `(a or b)` cu `(not a or not b)` produce două tautologii (`[b, not b]` și `[a, not a]`). Cele 2 operații se contorizează (`Ops = 2`), dar tautologiile sunt aruncate și nu intră în `Trace`.
+* **`s1_prop_5.txt`** $\rightarrow$ `refutation_failure`, **0 ops**, **0 trace steps** (SAT): `[not c]` subsumează `[b, not c]` din preprocesare; în `[a, not b]` și `[not c]` literalii `a` și `not c` sunt puri, deci mulțimea devine vidă.
 
 ### Subiectul 1 — Rezoluție FOL (`tests/s1_fol_*.txt`)
+* În toate cele 4 teste FOL niciun literal nu e pur (fiecare are un opus unificabil), deci `drop_pure` nu scoate nicio clauză și rezultatele rămân aceleași.
 * **`s1_fol_own.txt`** (Alex absolvent) $\rightarrow$ `refutation_success`, **10 ops**, **8 trace steps**: 2 rezolvenți generați au fost deja subsumați de clauze existente (săriți din `Trace`).
 * **`s1_fol_c3_p30.txt`** (Socrate) $\rightarrow$ `refutation_success`, **2 ops**, **2 trace steps**.
 * **`s1_fol_c3_p33.txt`** (Animal lover & killer) $\rightarrow$ `refutation_success`, **3 ops**, **3 trace steps**.
@@ -79,37 +80,39 @@ Aproape toate liniile din proiect sunt combinații din exact aceste 7 piese:
 
 ---
 
-## 4. Explicație linie cu linie — `src/resolution_prop.pl` (Liniile 1–69)
+## 4. Explicație linie cu linie — `src/resolution_prop.pl` (Liniile 1–73)
 
 * **1:** Exportăm `prove_propositional/4`.
 * **3:** Importăm `parser`.
 * **5–9:** `prove_propositional/4` — Citește clauzele (`parse_kb_file`), le preprocesează (`preprocess_clauses`), ia `MaxId = length(Clauses)` și rulează `prop_loop` direct (`Trace` în ordine cronologică `1..N`).
-* **11–14:** `preprocess_clauses` — Sortează fiecare clauză (scoate dublurile), aruncă tautologiile (`is_tautology`), elimină subsumatele (`drop_subsumed`) și numerotează `1..N` (`index_clauses`).
-* **16–17:** `is_tautology` — Clauza are și `pos(Atom)` și `neg(Atom)`.
-* **19–22:** `drop_subsumed` — Curăță restul (`KeptRest`); dacă în `KeptRest` există o clauză inclusă în `Clause` (`subset(Other, Clause)`), aruncă `Clause`.
-* **24–27:** `index_clauses` — Atribuie ID-uri `1, 2, 3...`.
-* **29–34:** `prop_loop` — Alege perechea cea mai scurtă neîncercată (`pick_shortest_pair`), rezolvă (`resolve_on_pivot`), incrementează `NextOps`, salvează `resolved(Id1, Id2, Pivot)` în `NextHistory` și creează `Step`.
-* **35–45:** Dacă `Resolvent == []` $\rightarrow$ `refutation_success`; dacă e tautologie sau subsumat (`subsumed_by_any`) îl aruncă; altfel elimină clauzele vechi subsumate de el (`\+ subset(Resolvent, Existing)`), îl adaugă cu `NewId` și continuă recursiv.
-* **46:** Dacă nu mai sunt perechi noi $\rightarrow$ `refutation_failure`.
-* **48–57:** `pick_shortest_pair` — Adună perechile `(I1 < I2)` complementare neîncercate, sortează după `Len1 + Len2` și ia prima pereche.
-* **59–63:** `resolve_on_pivot` — Șterge `Pivot` și `NegPivot`, lipește restul și sortează.
-* **65–66:** `opposite_lit` — Întoarce semnul (`pos` $\leftrightarrow$ `neg`).
-* **68–69:** `subsumed_by_any` — Verifică dacă o clauză existentă e inclusă în `Resolvent`.
+* **11–14:** `preprocess_clauses` — Sortează fiecare clauză (scoate dublurile), aruncă tautologiile (`is_tautology`), elimină subsumatele (`drop_subsumed`), elimină clauzele cu literali puri (`drop_pure`) și numerotează `1..N` (`index_clauses`).
+* **16–18:** `drop_pure` — Păstrează doar clauzele în care **fiecare** literal `L` are opusul `N` într-o clauză din mulțime (`forall` + `opposite_lit` + `memberchk`). Dacă s-a scos ceva (`Kept0 \== Clauses`), repetă: scoaterea unei clauze poate face pur un alt literal. Corect: un literal pur nu poate fi niciodată eliminat prin rezoluție, deci clauza lui nu poate participa la derivarea lui `[]`.
+* **20–21:** `is_tautology` — Clauza are și `pos(Atom)` și `neg(Atom)`.
+* **23–26:** `drop_subsumed` — Curăță restul (`KeptRest`); dacă în `KeptRest` există o clauză inclusă în `Clause` (`subset(Other, Clause)`), aruncă `Clause`.
+* **28–31:** `index_clauses` — Atribuie ID-uri `1, 2, 3...`.
+* **33–38:** `prop_loop` — Alege perechea cea mai scurtă neîncercată (`pick_shortest_pair`), rezolvă (`resolve_on_pivot`), incrementează `NextOps`, salvează `resolved(Id1, Id2, Pivot)` în `NextHistory` și creează `Step`.
+* **39–49:** Dacă `Resolvent == []` $\rightarrow$ `refutation_success`; dacă e tautologie sau subsumat (`subsumed_by_any`) îl aruncă; altfel elimină clauzele vechi subsumate de el (`\+ subset(Resolvent, Existing)`), îl adaugă cu `NewId` și continuă recursiv.
+* **50:** Dacă nu mai sunt perechi noi $\rightarrow$ `refutation_failure`.
+* **52–61:** `pick_shortest_pair` — Adună perechile `(I1 < I2)` complementare neîncercate, sortează după `Len1 + Len2` și ia prima pereche.
+* **63–67:** `resolve_on_pivot` — Șterge `Pivot` și `NegPivot`, lipește restul și sortează.
+* **69–70:** `opposite_lit` — Întoarce semnul (`pos` $\leftrightarrow$ `neg`).
+* **72–73:** `subsumed_by_any` — Verifică dacă o clauză existentă e inclusă în `Resolvent`.
 
 ---
 
-## 5. Explicație linie cu linie — `src/resolution_fol.pl` (Liniile 1–72)
+## 5. Explicație linie cu linie — `src/resolution_fol.pl` (Liniile 1–77)
 
 * **1:** Exportăm `prove_fol/4`.
 * **3:** Importăm `parser`.
-* **5–9:** `prove_fol/4` — Citește clauzele (`parse_kb_file`), convertește variabilele per clauză (`index_and_convert_clauses`) și rulează `fol_loop` (trace în ordine cronologică `1..N`).
-* **11–15:** `index_and_convert_clauses` — Apelează direct `convert_terms` pe toată clauza cu variabile Prolog izolate și dă ID-uri `1..N`.
-* **17–27:** `convert_term` & `convert_terms` — Transformă `var(Name)` într-o variabilă Prolog comună în clauză (`MapIn -> MapOut`), descompune termenii compuși (inclusiv `pos(...)`/`neg(...)` și predicatele) recursiv cu `=..`, iar constantele le lasă neschimbate.
-* **29–46:** `fol_loop` — Alege perechea cea mai scurtă unificabilă (`pick_shortest_unifiable_pair`), face `copy_term` (*standardizing apart*), extrage și elimină literalii cu `nth1/4`, rezolvă (`resolve_and_factor`), îngheață o copie cu `numbervars` pentru afișare, verifică `[]` sau subsumpția (`subsumed_by_existing`).
-* **48–59:** `pick_shortest_unifiable_pair` — Găsește perechile `(I1 < I2)` care unifică sigur (`\+ \+ unify_with_occurs_check(Atom1, Atom2)`) și nu sunt în `History`, sortate după `Len1 + Len2`.
-* **61–62:** `opposite_atoms` — Extrage atomii dintr-un literal `pos` și unul `neg`.
-* **64–68:** `resolve_and_factor` — Unifică atomii cu `unify_with_occurs_check`, lipește resturile `Rest1` și `Rest2` primite din `nth1/4` și deduplică literalii identici (`==`) cu `sort(Combined, Resolvent)` (fără a unifica variabile).
-* **70–72:** `subsumed_by_existing` — Îngheață variabilele lui `Resolvent` (deja izolat în `fol_loop`) cu `numbervars` și verifică `subset(Existing, Resolvent)`; dubla negație `\+ \+` anulează automat toate legările și `numbervars` la ieșire.
+* **5–9:** `prove_fol/4` — Citește clauzele (`parse_kb_file`), convertește variabilele per clauză (`index_and_convert_clauses`), ia `MaxId` **înainte** de `drop_pure` (ca ID-urile noi să nu se ciocnească cu ID-urile originale păstrate) și rulează `fol_loop` (trace în ordine cronologică `1..N`).
+* **11–14:** `drop_pure` — Varianta FOL: un literal `L` e pur dacă niciun literal de semn opus din nicio clauză nu unifică cu el (`opposite_atoms` + `\+ \+ unify_with_occurs_check`). Clauza cealaltă e copiată cu `copy_term` (variabile noi), ca să se poată testa și clauza cu ea însăși (ex. `p(X) or not p(f(X))`). `findall` redenumește variabilele, deci punctul fix se verifică prin lungime (`length`), nu prin `==`.
+* **16–20:** `index_and_convert_clauses` — Apelează direct `convert_terms` pe toată clauza cu variabile Prolog izolate și dă ID-uri `1..N`.
+* **22–32:** `convert_term` & `convert_terms` — Transformă `var(Name)` într-o variabilă Prolog comună în clauză (`MapIn -> MapOut`), descompune termenii compuși (inclusiv `pos(...)`/`neg(...)` și predicatele) recursiv cu `=..`, iar constantele le lasă neschimbate.
+* **34–51:** `fol_loop` — Alege perechea cea mai scurtă unificabilă (`pick_shortest_unifiable_pair`), face `copy_term` (*standardizing apart*), extrage și elimină literalii cu `nth1/4`, rezolvă (`resolve_and_factor`), îngheață o copie cu `numbervars` pentru afișare, verifică `[]` sau subsumpția (`subsumed_by_existing`).
+* **53–64:** `pick_shortest_unifiable_pair` — Găsește perechile `(I1 < I2)` care unifică sigur (`\+ \+ unify_with_occurs_check(Atom1, Atom2)`) și nu sunt în `History`, sortate după `Len1 + Len2`.
+* **66–67:** `opposite_atoms` — Extrage atomii dintr-un literal `pos` și unul `neg`.
+* **69–73:** `resolve_and_factor` — Unifică atomii cu `unify_with_occurs_check`, lipește resturile `Rest1` și `Rest2` primite din `nth1/4` și deduplică literalii identici (`==`) cu `sort(Combined, Resolvent)` (fără a unifica variabile).
+* **75–77:** `subsumed_by_existing` — Îngheață variabilele lui `Resolvent` (deja izolat în `fol_loop`) cu `numbervars` și verifică `subset(Existing, Resolvent)`; dubla negație `\+ \+` anulează automat toate legările și `numbervars` la ieșire.
 
 ---
 
@@ -144,7 +147,7 @@ Aproape toate liniile din proiect sunt combinații din exact aceste 7 piese:
 5. **Ce face `numbervars` și unde îl folosești?**
    > Îngheață variabilele ca `A, B` pentru afișare în trace (`fol_loop`) și blochează variabilele lui `Resolvent` la testul de subsumpție (`subsumed_by_existing`, anulat apoi automat de `\+ \+`).
 6. **Ce optimizări are rezoluția propozițională (C5 p.6)?**
-   > Eliminarea tautologiilor, eliminarea clauzelor subsumate (inițial și dinamic) și evitarea rezoluțiilor repetate prin `History` (ordinea `I1 < I2` garantează perechea unică).
+   > Eliminarea tautologiilor, eliminarea clauzelor subsumate (inițial și dinamic), eliminarea clauzelor cu literali puri (`drop_pure`, iterat până la punct fix; există și în FOL, cu unificare) și evitarea rezoluțiilor repetate prin `History` (ordinea `I1 < I2` garantează perechea unică).
 7. **De ce `s1_prop_4` are `Ops = 2` și `Trace = 0`?**
    > Cele două rezoluții produc tautologii, deci se numără la `Ops` dar sunt eliminate și nu intră în `Trace`.
 8. **De ce la `davis_putnam` completezi `OtherAtoms` înainte de `infer_pivot_value`?**
