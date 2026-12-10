@@ -117,15 +117,7 @@ Recursive procedure `DP(C)` (C4 p.31):
 
 ---
 
-## 3. Theoretical Question: Herbrand's Theorem (C4 p.21–25)
-
-* **Herbrand Universe ($H_S$):** All ground terms built from constants and function symbols in $S$ (or a single constant $a$ if $S$ has none).
-* **Herbrand Base ($H_S(S)$, C4 p.22):** All ground clauses $c\theta$ obtained by substituting terms from $H_S$ for variables in $c \in S$.
-* **Herbrand's Theorem (C4 p.23):** A set of clauses $S$ is satisfiable iff its Herbrand base $H_S(S)$ is satisfiable.
-
----
-
-## 4. References & Resources Cited
+## 3. References & Resources Cited
 
 1. Ronald J. Brachman and Hector J. Levesque. *Knowledge Representation and Reasoning*. Morgan Kaufmann / Elsevier, 2004.
 2. Conf. dr. Marina Anca Cidotă. *Knowledge Representation and Reasoning* (Lecture slides C1–C5), FMI UniBuc, 2026.
