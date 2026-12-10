@@ -1,117 +1,81 @@
-:- module(davis_putnam, [solve_dp/4]).
+:- module(davis_putnam, [solve_dp/5]).
 
 :- use_module(parser).
 
-solve_dp(FilePath, Strategy, Result, ModelFormatted) :-
-    parse_kb_file(FilePath, Clauses),
-    collect_all_atoms(Clauses, AllAtoms),
-    dp_solve(Clauses, Strategy, Outcome, PartialModel),
+solve_dp(FilePath, Strategy, Result, ModelFormatted, OpsCount) :-
+    parse_kb_file(FilePath, RawClauses),
+    maplist(sort, RawClauses, Clauses),
+    dp_solve(Clauses, Strategy, Outcome, Model, 0, OpsCount),
     (   Outcome == sat ->
         Result = 'YES',
-        fill_missing_atoms(AllAtoms, PartialModel, CompleteModel),
-        format_solution(CompleteModel, ModelFormatted)
-    ;   Result = 'NOT', ModelFormatted = '{}'
+        format_solution(Model, ModelFormatted)
+    ;   Result = 'NOT',
+        ModelFormatted = '{}'
     ).
 
-dp_solve(Clauses, Strategy, Outcome, Model) :-
-    simplify_clauses(Clauses, Cleaned),
-    (   member([], Cleaned) -> Outcome = unsat, Model = []
-    ;   Cleaned == [] -> Outcome = sat, Model = []
-    ;   (member([Lit], Cleaned) ; find_pure_literal(Cleaned, Lit)) ->
-        propagate_unit(Cleaned, Lit, Reduced),
-        lit_assignment(Lit, Atom, Value),
-        Model = [assign(Atom, Value) | SubModel],
-        dp_solve(Reduced, Strategy, Outcome, SubModel)
-    ;   pick_pivot_atom(Cleaned, Strategy, Pivot),
-        bullet_eliminate(Cleaned, Pivot, Reduced, NegClauses),
-        dp_solve(Reduced, Strategy, Outcome, SubModel),
-        ( Outcome == sat ->
-            collect_all_atoms(Cleaned, CleanedAtoms),
-            subtract(CleanedAtoms, [Pivot], OtherAtoms),
-            fill_missing_atoms(OtherAtoms, SubModel, ExtSubModel),
-            infer_pivot_value(NegClauses, ExtSubModel, PivotValue),
-            Model = [assign(Pivot, PivotValue) | ExtSubModel]
-        ;   Model = [] )
+dp_solve([], _, sat, [], Ops, Ops) :- !.
+dp_solve(Clauses, _, unsat, [], Ops, Ops) :-
+    member([], Clauses), !.
+dp_solve(Clauses, Strategy, Outcome, Model, OpsIn, OpsOut) :-
+    pick_atom(Clauses, Strategy, Atom),
+    Ops1 is OpsIn + 1,
+    bullet_op(Clauses, pos(Atom), PosReduced),
+    dp_solve(PosReduced, Strategy, PosOutcome, PosModel, Ops1, OpsMid),
+    (   PosOutcome == sat ->
+        Outcome = sat,
+        Model = [assign(Atom, true) | PosModel],
+        OpsOut = OpsMid
+    ;   Ops2 is OpsMid + 1,
+        bullet_op(Clauses, neg(Atom), NegReduced),
+        dp_solve(NegReduced, Strategy, Outcome, NegModel, Ops2, OpsOut),
+        (   Outcome == sat ->
+            Model = [assign(Atom, false) | NegModel]
+        ;   Model = []
+        )
     ).
 
-simplify_clauses(Clauses, Cleaned) :-
-    findall(Sorted, (member(Clause, Clauses), sort(Clause, Sorted), \+ is_tautology(Sorted)), NoTaut),
-    drop_subsumed(NoTaut, Cleaned).
-
-drop_subsumed([], []).
-drop_subsumed([Clause | Rest], Cleaned) :-
-    drop_subsumed(Rest, KeptRest),
-    ( member(Other, KeptRest), subset(Other, Clause) -> Cleaned = KeptRest ; Cleaned = [Clause | KeptRest] ).
-
-is_tautology(Clause) :- member(pos(Atom), Clause), member(neg(Atom), Clause), !.
-
-propagate_unit(Clauses, UnitLit, Reduced) :-
-    opposite_lit(UnitLit, NegUnitLit),
+bullet_op(Clauses, Lit, Reduced) :-
+    opposite_lit(Lit, OppLit),
     findall(Filtered,
-        (member(Clause, Clauses), \+ member(UnitLit, Clause), delete(Clause, NegUnitLit, Filtered)),
+        (member(Clause, Clauses), \+ member(Lit, Clause), delete(Clause, OppLit, Filtered)),
         Reduced).
+
+pick_atom(Clauses, shortest, Atom) :-
+    findall(Len-Clause, (member(Clause, Clauses), length(Clause, Len)), Keyed),
+    keysort(Keyed, [_-Shortest | _]),
+    Shortest = [Lit | _],
+    lit_atom(Lit, Atom), !.
+pick_atom(Clauses, most_balanced, Atom) :-
+    collect_all_atoms(Clauses, Atoms),
+    findall(score(Diff, NegTotal, AtomCand),
+        (   member(AtomCand, Atoms),
+            findall(1, (member(C, Clauses), member(pos(AtomCand), C)), PosHits),
+            findall(1, (member(C, Clauses), member(neg(AtomCand), C)), NegHits),
+            length(PosHits, PosCount),
+            length(NegHits, NegCount),
+            Diff is abs(PosCount - NegCount),
+            NegTotal is -(PosCount + NegCount)
+        ),
+        Scored),
+    sort(0, @=<, Scored, [score(_, _, Atom) | _]), !.
+
+collect_all_atoms(Clauses, UniqueAtoms) :-
+    findall(Atom, (member(C, Clauses), member(Lit, C), lit_atom(Lit, Atom)), RawAtoms),
+    sort(RawAtoms, UniqueAtoms).
+
+lit_atom(pos(Atom), Atom).
+lit_atom(neg(Atom), Atom).
 
 opposite_lit(pos(Atom), neg(Atom)).
 opposite_lit(neg(Atom), pos(Atom)).
 
-lit_assignment(pos(Atom), Atom, true).
-lit_assignment(neg(Atom), Atom, false).
-
-find_pure_literal(Clauses, PureLit) :-
-    append(Clauses, AllLits), sort(AllLits, UniqueLits),
-    member(PureLit, UniqueLits),
-    opposite_lit(PureLit, OppositeLit),
-    \+ member(OppositeLit, UniqueLits), !.
-
-pick_pivot_atom(Clauses, moms, Pivot) :-
-    findall(Len, (member(Clause, Clauses), length(Clause, Len)), Lengths),
-    min_list(Lengths, MinLen),
-    findall(Clause, (member(Clause, Clauses), length(Clause, MinLen)), MinClauses),
-    most_frequent_atom(MinClauses, Pivot), !.
-pick_pivot_atom(Clauses, dlis, Pivot) :-
-    most_frequent_atom(Clauses, Pivot), !.
-
-most_frequent_atom(Clauses, BestAtom) :-
-    collect_all_atoms(Clauses, Atoms),
-    findall(score(Count, Atom),
-        (   member(Atom, Atoms),
-            findall(C, (member(C, Clauses), (member(pos(Atom), C) ; member(neg(Atom), C))), Hits),
-            length(Hits, Count)
-        ),
-        Scored),
-    sort(1, @>=, Scored, [score(_MaxCount, BestAtom) | _]).
-
-bullet_eliminate(Clauses, Pivot, Combined, NegClauses) :-
-    findall(C, (member(C, Clauses), member(pos(Pivot), C)), PosClauses),
-    findall(C, (member(C, Clauses), member(neg(Pivot), C)), NegClauses),
-    findall(C, (member(C, Clauses), \+ member(pos(Pivot), C), \+ member(neg(Pivot), C)), NeutralClauses),
-    findall(Raw,
-        (   member(PosClause, PosClauses), member(NegClause, NegClauses),
-            delete(PosClause, pos(Pivot), PosRest), delete(NegClause, neg(Pivot), NegRest),
-            append(PosRest, NegRest, Raw)
-        ),
-        Resolvents),
-    append(NeutralClauses, Resolvents, Combined).
-
-infer_pivot_value(NegClauses, SubModel, Value) :-
-    (   forall(member(Clause, NegClauses),
-            (member(Lit, Clause), lit_assignment(Lit, A, V), member(assign(A, V), SubModel))) ->
-        Value = true
-    ;   Value = false
-    ).
-
-collect_all_atoms(Clauses, UniqueAtoms) :-
-    findall(Atom, (member(C, Clauses), (member(pos(Atom), C) ; member(neg(Atom), C))), RawAtoms),
-    sort(RawAtoms, UniqueAtoms).
-
-fill_missing_atoms(AllAtoms, PartialModel, CompleteModel) :-
-    findall(assign(Atom, true),
-        (member(Atom, AllAtoms), \+ member(assign(Atom, _), PartialModel)),
-        DefaultAssignments),
-    append(PartialModel, DefaultAssignments, CompleteModel).
+atom_label(var(Name), Name) :- !.
+atom_label(Atom, Atom).
 
 format_solution(Model, Formatted) :-
     sort(Model, Sorted),
-    findall(Entry, (member(assign(A, V), Sorted), format(string(Entry), "~w/~w", [A, V])), Entries),
+    findall(Entry,
+        (member(assign(A, V), Sorted), atom_label(A, Label), format(string(Entry), "~w/~w", [Label, V])),
+        Entries),
     atomic_list_concat(Entries, '; ', Inner),
     format(string(Formatted), "{~w}", [Inner]).

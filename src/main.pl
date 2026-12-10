@@ -40,8 +40,8 @@ run_resolution_file(Solver, File) :-
     format("  Result: ~w~n  Resolution operations: ~w~n  Trace steps: ~w~n", [Result, Ops, TraceLen]).
 
 run_dp_tests :-
-    forall((member(File, ['tests/s2_dp_1.txt', 'tests/s2_dp_2.txt', 'tests/s2_dp_3.txt', 'tests/s2_dp_4.txt', 'tests/s2_dp_5.txt', 'tests/s2_dp_6.txt']), member(Strategy, [moms, dlis])), (
+    forall((member(File, ['tests/s2_dp_1.txt', 'tests/s2_dp_2.txt', 'tests/s2_dp_3.txt', 'tests/s2_dp_4.txt', 'tests/s2_dp_5.txt', 'tests/s2_dp_6.txt']), member(Strategy, [shortest, most_balanced])), (
         resolve_test_path(File, AbsPath),
-        solve_dp(AbsPath, Strategy, Result, Model),
-        format("Testing ~w [Strategy: ~w]...~n  Result: ~w~n  Model:  ~w~n", [File, Strategy, Result, Model])
+        solve_dp(AbsPath, Strategy, Result, Model, Ops),
+        format("Testing ~w [Strategy: ~w]...~n  Result: ~w~n  Bullet ops: ~w~n  Model:  ~w~n", [File, Strategy, Result, Ops, Model])
     )).
