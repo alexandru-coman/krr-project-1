@@ -118,6 +118,7 @@ The First-Order Logic resolution procedure was implemented in SWI-Prolog (`resol
 * Variable isolation and standardizing apart (`copy_term`).
 * Most General Unifier (MGU) computation via unification.
 * Subsumption detection and factoring.
+* Tautology elimination: clauses containing complementary syntactically identical literals (`PosAtom == NegAtom`, checked strictly without unification so clauses like $p(X) \lor \neg p(a)$ are never mistakenly dropped) are discarded during preprocessing and whenever derived as resolvents.
 * Pure literal elimination: a clause is discarded during preprocessing if one of its literals has no complementary literal (of opposite sign) unifiable with it in any clause, renamed apart. A pure literal can never be resolved away, so such a clause cannot contribute to deriving $\Box$. The check is iterated to a fixpoint (in the four benchmarks below no literal is pure, so the results are unchanged).
 
 #### Test Results:
@@ -418,7 +419,8 @@ subsumed_by_any(Resolvent, Clauses) :-
 
 prove_fol(FilePath, Result, OpsCount, Trace) :-
     parse_kb_file(FilePath, RawClauses),
-    index_and_convert_clauses(RawClauses, 1, IndexedClauses),
+    findall(RawClause, (member(RawClause, RawClauses), \+ is_tautology(RawClause)), NonTautologies),
+    index_and_convert_clauses(NonTautologies, 1, IndexedClauses),
     length(IndexedClauses, MaxId), drop_pure(IndexedClauses, Clauses),
     fol_loop(Clauses, MaxId, [], 0, OpsCount, Result, Trace).
 
@@ -435,6 +437,9 @@ drop_pure(Clauses, KeptClauses) :-
     (   length(FilteredClauses, Count), length(Clauses, Count) -> KeptClauses = Clauses
     ;   drop_pure(FilteredClauses, KeptClauses)
     ).
+
+is_tautology(Clause) :-
+    member(pos(PosAtom), Clause), member(neg(NegAtom), Clause), PosAtom == NegAtom, !.
 
 index_and_convert_clauses([], _, []).
 index_and_convert_clauses([RawClause | RestRaw], Id, [clause(Id, PrologClause) | RestIndexed]) :-
@@ -468,7 +473,7 @@ fol_loop(Clauses, MaxId, History, OpsSoFar, TotalOps, Result, Trace) :-
     Step = step(NextOps, PrintableResolvent, resolved(Id1, Id2)),
     (   Resolvent == [] ->
         TotalOps = NextOps, Result = refutation_success, Trace = [Step]
-    ;   subsumed_by_existing(Resolvent, Clauses) ->
+    ;   (is_tautology(Resolvent) ; subsumed_by_existing(Resolvent, Clauses)) ->
         fol_loop(Clauses, MaxId, NextHistory, NextOps, TotalOps, Result, Trace)
     ;   NewId is MaxId + 1,
         fol_loop([clause(NewId, Resolvent) | Clauses], NewId, NextHistory, NextOps, TotalOps, Result, RestTrace),

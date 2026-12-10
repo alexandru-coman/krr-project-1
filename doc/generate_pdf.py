@@ -149,7 +149,7 @@ def build_pdf():
     ]))
 
     story.append(Paragraph("1.c) Automatic FOL Resolution Evaluation", h2_style))
-    story.append(Paragraph("The First-Order Logic resolution algorithm was implemented in Prolog (<i>resolution_fol.pl</i>), featuring standardizing apart, Robinson unification (MGU), factoring, subsumption, and pure literal elimination (a clause is dropped if one of its literals has no unifiable complementary literal in any clause; no literal is pure in these benchmarks). The execution results on the test instances are summarized below:", body_style))
+    story.append(Paragraph("The First-Order Logic resolution algorithm was implemented in Prolog (<i>resolution_fol.pl</i>), featuring standardizing apart, Robinson unification (MGU), factoring, tautology elimination (strict syntactic identity <i>PosAtom == NegAtom</i> without unifying variables, applied both during preprocessing and upon derivation), subsumption, and pure literal elimination (a clause is dropped if one of its literals has no unifiable complementary literal in any clause; no literal is pure in these benchmarks). The execution results on the test instances are summarized below:", body_style))
 
     fol_table_data = [
         ["Test Instance", "Formula Description", "Result", "Ops Done"],
