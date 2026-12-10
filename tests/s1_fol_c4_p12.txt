@@ -1,1 +1,1 @@
-(not person(X) or shaves(barber, X) or shaves(X, X)) and (not person(Y) or not shaves(barber, Y) or not shaves(Y, Y)) and person(barber)
+(not hound(X) or howl(X)) and (not have(X, Y) or not cat(Y) or not have(X, Z) or not mouse(Z)) and (not ls(X) or not have(X, Y) or not howl(Y)) and have(john, a) and (cat(a) or hound(a)) and ls(john) and have(john, b) and mouse(b)

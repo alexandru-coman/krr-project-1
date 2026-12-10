@@ -11,19 +11,19 @@
 ```
 C:/Users/legio/Projects/KRR/Project 1/
 ├── src/                          # Core Prolog implementations (NO explanatory comments as mandated)
-│   ├── parser.pl                 # Strict DCG grammar parser for canonical CNF and FOL terms
-│   ├── resolution_prop.pl        # Propositional resolution prover with optimizations (C5 p.6, incl. pure literals)
-│   ├── resolution_fol.pl         # First-Order Logic resolution theorem prover (with tautology & pure literal elimination)
-│   ├── davis_putnam.pl           # Davis-Putnam SAT solver (with • operation & 2 strategies)
+│   ├── parser.pl                 # Minimal DCG grammar parser for canonical CNF and FOL terms
+│   ├── resolution_prop.pl        # Propositional resolution prover with C5 p.6/p.7 optimizations
+│   ├── resolution_fol.pl         # First-Order Logic resolution prover (MGU, tautology, subsumption, pure)
+│   ├── davis_putnam.pl           # Davis-Putnam SAT solver (Brachman & Levesque C4 p.30-34, 2 strategies)
 │   └── main.pl                   # Automated test suite runner
 ├── gui/
 │   └── app.py                    # Graphical User Interface (Python Tkinter)
 ├── tests/                        # Pre-configured canonical test sets (.txt)
 │   ├── s1_prop_1.txt ... 5.txt   # Subject 1 propositional resolution mandatory tests (i - v)
 │   ├── s1_fol_own.txt            # Subject 1 FOL: Own student graduation example
-│   ├── s1_fol_c3_p30.txt         # Subject 1 FOL: Course example (C3 p.30 Socrates)
-│   ├── s1_fol_c3_p33.txt         # Subject 1 FOL: Course example (C3 p.33 Animal lover)
-│   ├── s1_fol_c4_p12.txt         # Subject 1 FOL: Course example (C4 p.12 Barber paradox)
+│   ├── s1_fol_c3_p30.txt         # Subject 1 FOL: Course example (C3 p.30 Three-block problem)
+│   ├── s1_fol_c3_p33.txt         # Subject 1 FOL: Course example (C3 p.33 Peano Plus)
+│   ├── s1_fol_c4_p12.txt         # Subject 1 FOL: Course example (C4 p.12 Hounds/Cats/Mice)
 │   └── s2_dp_1.txt ... 6.txt     # Subject 2 Davis-Putnam mandatory tests (i - vi)
 ├── doc/
 │   ├── generate_pdf.py           # Automated PDF compiler using ReportLab
@@ -37,15 +37,15 @@ C:/Users/legio/Projects/KRR/Project 1/
 
 ---
 
-## 📐 Minimal Input Format
+## 📐 Input Format
 
-The parser (`src/parser.pl`) implements the minimal clean CNF grammar matching `Project 1.pdf` and `tests/*.txt`:
+The parser (`src/parser.pl`) implements a DCG grammar for CNF and FOL formulas:
 
 * **Clauses:** joined with `"and"` (whitespace `' '`, `\t`, `\n`, `\r` allowed around tokens).
 * **Multi-literal or parenthesized clauses:** `(L1 or L2 ...)` with literals joined with `"or"`.
-* **Single literals:** `L` (e.g. `not b`, `e`, `man(socrates)`).
-* **Negation:** `"not "` followed by whitespace (`not a`, `not man(X)`).
-* **Identifiers:** lowercase start (`[a-z][a-zA-Z0-9_]*`) for propositions/constants/functors; uppercase start (`[A-Z][a-zA-Z0-9_]*`) for FOL variables (`var(Name)`). Nested FOL terms use `f(arg1, arg2)`.
+* **Single literals:** `L` (e.g. `not b`, `e`, `on(a, b)`).
+* **Negation:** `"not "` followed by whitespace (`not a`, `not on(X, Y)`).
+* **Identifiers:** lowercase start (`[a-z][a-zA-Z0-9_]*`) for propositions/constants/functors; uppercase start (`[A-Z][a-zA-Z0-9_]*`) for FOL variables (`var(Name)`). Nested FOL terms use `f(arg1, arg2)` (e.g., `succ(succ(zero))`).
 * **Internal clause representation:** `[Clause1, Clause2, ...]` where each clause is a list of `pos(Term)` / `neg(Term)` literals.
 
 ---
@@ -59,8 +59,8 @@ python "C:\Users\legio\Projects\KRR\Project 1\gui\app.py"
 ```
 Features:
 * **Propositional Resolution tab:** Pick from preset examples (1–5) or load `.txt` files, view step-by-step resolution derivations and total operation count.
-* **FOL Resolution tab:** Run own student graduation example or course benchmarks, inspect unified resolvents and total operations.
-* **Davis-Putnam tab:** Test satisfiability on benchmark sets, pick between Strategy 1 (MOMS) and Strategy 2 (DLIS), compare results side-by-side, and inspect truth assignments `{w/true; s/false; ...}`.
+* **FOL Resolution tab:** Run own student graduation example or the 3 course benchmarks (`C3 p.30`, `C3 p.33`, `C4 p.12`), inspect unified resolvents and total operations.
+* **Davis-Putnam tab:** Test satisfiability on benchmark sets, pick between Strategy 1 (**Shortest Clause**, C4 p.32) and Strategy 2 (**Most Balanced Atom**, C4 p.32), compare results and `•` operation counts side-by-side, and inspect truth assignments `{a/true; b/false; ...}`.
 
 ### 2. Command Line Automated Test Suite (SWI-Prolog)
 Run all 15 tests across Propositional Resolution, FOL Resolution, and Davis-Putnam:

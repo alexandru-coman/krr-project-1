@@ -1,1 +1,1 @@
-(not man(X) or mortal(X)) and man(socrates) and not mortal(socrates)
+on(a, b) and on(b, c) and green(a) and not green(c) and (not on(X, Y) or not green(X) or green(Y))

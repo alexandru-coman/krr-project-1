@@ -18,10 +18,10 @@ PROP_PRESETS = [
 ]
 
 FOL_PRESETS = [
-    ("Own Example: Alex graduating university (4-6 sentences)", "s1_fol_own.txt"),
-    ("Course Example 1 (C3 p.30): Socrates mortal", "s1_fol_c3_p30.txt"),
-    ("Course Example 2 (C3 p.33): Animal lover & killer", "s1_fol_c3_p33.txt"),
-    ("Course Example 3 (C4 p.12): Barber paradox", "s1_fol_c4_p12.txt"),
+    ("Own Example: Alex graduating university (4 sentences)", "s1_fol_own.txt"),
+    ("Course Example 1 (C3 p.30): Three-block problem", "s1_fol_c3_p30.txt"),
+    ("Course Example 2 (C3 p.33): Plus (Peano succ/zero)", "s1_fol_c3_p33.txt"),
+    ("Course Example 3 (C4 p.12): Hounds, cats, mice & light sleepers", "s1_fol_c4_p12.txt"),
 ]
 
 DP_PRESETS = [
@@ -34,8 +34,8 @@ DP_PRESETS = [
 ]
 
 DP_STRATEGIES = [
-    "Strategy 1: MOMS (Max Occurrences in Minimum Clauses)",
-    "Strategy 2: DLIS (Dynamic Largest Individual Sum / Max Frequency)",
+    "Strategy 1: Shortest Clause (C4 p.32)",
+    "Strategy 2: Most Balanced Atom (C4 p.32)",
     "Compare Both Strategies Side-by-Side",
 ]
 
@@ -84,7 +84,7 @@ class KRRProjectGUI:
         top_frame.pack(fill=tk.X, pady=(0, 10))
 
         ttk.Label(top_frame, text="Preset Example:").grid(row=0, column=0, sticky=tk.W, padx=5, pady=5)
-        preset_cb = ttk.Combobox(top_frame, state="readonly", width=45, values=[label for label, _ in presets])
+        preset_cb = ttk.Combobox(top_frame, state="readonly", width=48, values=[label for label, _ in presets])
         preset_cb.current(0)
         preset_cb.grid(row=0, column=1, sticky=tk.W, padx=5, pady=5)
 
@@ -97,7 +97,7 @@ class KRRProjectGUI:
         strategy_cb = None
         if strategies:
             ttk.Label(top_frame, text="Atom Strategy:").grid(row=1, column=0, sticky=tk.W, padx=5, pady=5)
-            strategy_cb = ttk.Combobox(top_frame, state="readonly", width=45, values=strategies)
+            strategy_cb = ttk.Combobox(top_frame, state="readonly", width=48, values=strategies)
             strategy_cb.current(0)
             strategy_cb.grid(row=1, column=1, sticky=tk.W, padx=5, pady=5)
             ttk.Button(top_frame, text=run_text, style="Accent.TButton", command=run_cmd).grid(row=1, column=2, columnspan=2, padx=5, pady=5, sticky="ew")
@@ -145,23 +145,38 @@ class KRRProjectGUI:
 
     def eval_prolog(self, script, formula, query_fmt, marker):
         temp_file = os.path.join(PROJECT_DIR, "temp_input.txt").replace("\\", "/")
-        with open(temp_file, "w", encoding="utf-8") as f:
-            f.write(formula + "\n")
-        pl_script = os.path.join(SRC_DIR, script).replace("\\", "/")
-        p = subprocess.run(
-            [SWIPL_PATH, "-s", pl_script, "-g", query_fmt.format(f=temp_file)],
-            capture_output=True, text=True, encoding="utf-8",
-        )
-        os.remove(temp_file)
-        line = next(l for l in p.stdout.splitlines() if l.startswith(marker))
+        try:
+            with open(temp_file, "w", encoding="utf-8") as f:
+                f.write(formula + "\n")
+            pl_script = os.path.join(SRC_DIR, script).replace("\\", "/")
+            p = subprocess.run(
+                [SWIPL_PATH, "-s", pl_script, "-g", query_fmt.format(f=temp_file)],
+                capture_output=True, text=True, encoding="utf-8",
+            )
+        finally:
+            if os.path.exists(temp_file):
+                os.remove(temp_file)
+        line = next((l for l in p.stdout.splitlines() if l.startswith(marker)), None)
+        if line is None:
+            err = (p.stderr or p.stdout or "Unknown error").strip()
+            raise ValueError(f"Eroare la parsare / execuție Prolog:\n{err}")
         return dict(part.split(":", 1) for part in line.split("|"))
+
+    def show_error(self, status_lbl, output_text, msg):
+        status_lbl.config(text="Eroare la parsare / execuție", foreground="#B71C1C")
+        output_text.delete("1.0", tk.END)
+        output_text.insert(tk.END, msg + "\n")
 
     def run_prop_resolution(self):
         formula = self.prop_input.get("1.0", tk.END).strip()
-        res = self.eval_prolog(
-            "resolution_prop.pl", formula,
-            "prove_propositional('{f}', R, O, T), format('RESULT:~w|OPS:~w|TRACE:~w~n', [R, O, T]), halt.", "RESULT:",
-        )
+        try:
+            res = self.eval_prolog(
+                "resolution_prop.pl", formula,
+                "prove_propositional('{f}', R, O, T), format('RESULT:~w|OPS:~w|TRACE:~w~n', [R, O, T]), halt.", "RESULT:",
+            )
+        except ValueError as exc:
+            self.show_error(self.prop_status_lbl, self.prop_output, str(exc))
+            return
         result_str, ops_str, trace_str = res["RESULT"], res["OPS"], res["TRACE"]
         is_unsat = result_str == "refutation_success"
         status_text = (
@@ -183,15 +198,19 @@ class KRRProjectGUI:
         if trace_str == "[]":
             self.prop_output.insert(tk.END, f"Trace vid (Operații efectuate: {ops_str}).\n")
             return
-        for s_num, res_clause, id1, id2, piv in re.findall(r"step\((\d+),(\[[^\]]*\]),resolved\((\d+),(\d+),((?:pos|neg)\([^)]+\))\)\)", trace_str):
+        for s_num, res_clause, id1, id2, piv in re.findall(r"step\((\d+),(\[[^\]]*\]),resolved\((\d+),(\d+),((?:pos|neg)\(.*?\))\)\)", trace_str):
             self.prop_output.insert(tk.END, f"Pasul {s_num}: Rezolvare între Clauza {id1} și Clauza {id2} pe pivotul {piv}\n         -> Rezolvent generat: {res_clause}\n\n")
 
     def run_fol_resolution(self):
         formula = self.fol_input.get("1.0", tk.END).strip()
-        res = self.eval_prolog(
-            "resolution_fol.pl", formula,
-            "prove_fol('{f}', R, O, T), format('RESULT:~w|OPS:~w|TRACE:~w~n', [R, O, T]), halt.", "RESULT:",
-        )
+        try:
+            res = self.eval_prolog(
+                "resolution_fol.pl", formula,
+                "prove_fol('{f}', R, O, T), format('RESULT:~w|OPS:~w|TRACE:~w~n', [R, O, T]), halt.", "RESULT:",
+            )
+        except ValueError as exc:
+            self.show_error(self.fol_status_lbl, self.fol_output, str(exc))
+            return
         result_str, ops_str, trace_str = res["RESULT"], res["OPS"], res["TRACE"]
         is_unsat = result_str == "refutation_success"
         status_text = (
@@ -211,24 +230,39 @@ class KRRProjectGUI:
         strat_choice = self.dp_strategy_cb.current()
         self.dp_output.delete("1.0", tk.END)
 
-        if strat_choice in (0, 1):
-            strat_name = "moms" if strat_choice == 0 else "dlis"
-            res = self.eval_prolog("davis_putnam.pl", formula, f"solve_dp('{{f}}', {strat_name}, R, M), format('RES:~w|MODEL:~w~n', [R, M]), halt.", "RES:")
-            res_val, model_val = res["RES"], res["MODEL"]
-            self.dp_status_lbl.config(text=f"Result: {res_val}", foreground="green" if res_val == "YES" else "red")
-            self.dp_output.insert(tk.END, f"=== DAVIS-PUTNAM SAT SOLVER ===\nStrategy Used: {strat_name.upper()}\nSatisfiability: {res_val}\nTruth Values Assigned: {model_val}\n")
-        else:
-            res = self.eval_prolog(
-                "davis_putnam.pl", formula,
-                "solve_dp('{f}', moms, R1, M1), solve_dp('{f}', dlis, R2, M2), format('R1:~w|M1:~w|R2:~w|M2:~w~n', [R1, M1, R2, M2]), halt.", "R1:",
-            )
-            self.dp_status_lbl.config(text="Result: Comparison Complete", foreground="blue")
-            self.dp_output.insert(
-                tk.END,
-                f"=== STRATEGY COMPARISON: MOMS vs DLIS ===\n\n"
-                f"--- 1. Strategy MOMS (Max Occurrences in Minimum Clauses) ---\nResult: {res['R1']}\nModel:  {res['M1']}\n\n"
-                f"--- 2. Strategy DLIS (Dynamic Largest Individual Sum) ---\nResult: {res['R2']}\nModel:  {res['M2']}\n",
-            )
+        try:
+            if strat_choice in (0, 1):
+                strat_name = "shortest" if strat_choice == 0 else "most_balanced"
+                strat_label = "Shortest Clause" if strat_choice == 0 else "Most Balanced Atom"
+                res = self.eval_prolog(
+                    "davis_putnam.pl", formula,
+                    f"solve_dp('{{f}}', {strat_name}, R, M, O), format('RES:~w|MODEL:~w|OPS:~w~n', [R, M, O]), halt.", "RES:",
+                )
+                res_val, model_val, ops_val = res["RES"], res["MODEL"], res["OPS"]
+                self.dp_status_lbl.config(text=f"Result: {res_val} (• ops: {ops_val})", foreground="green" if res_val == "YES" else "red")
+                self.dp_output.insert(
+                    tk.END,
+                    f"=== DAVIS-PUTNAM SAT SOLVER (Brachman & Levesque) ===\n"
+                    f"Strategy Used:         {strat_label}\n"
+                    f"Satisfiability:        {res_val}\n"
+                    f"Bullet (•) Operations: {ops_val}\n"
+                    f"Truth Values Assigned: {model_val}\n",
+                )
+            else:
+                res = self.eval_prolog(
+                    "davis_putnam.pl", formula,
+                    "solve_dp('{f}', shortest, R1, M1, O1), solve_dp('{f}', most_balanced, R2, M2, O2), format('R1:~w|M1:~w|O1:~w|R2:~w|M2:~w|O2:~w~n', [R1, M1, O1, R2, M2, O2]), halt.",
+                    "R1:",
+                )
+                self.dp_status_lbl.config(text=f"Comparison Complete (Shortest: {res['O1']} ops | Balanced: {res['O2']} ops)", foreground="blue")
+                self.dp_output.insert(
+                    tk.END,
+                    f"=== STRATEGY COMPARISON: SHORTEST CLAUSE vs MOST BALANCED ATOM ===\n\n"
+                    f"--- 1. Strategy: Shortest Clause (C4 p.32) ---\nResult: {res['R1']}\nBullet (•) Operations: {res['O1']}\nModel:  {res['M1']}\n\n"
+                    f"--- 2. Strategy: Most Balanced Atom (C4 p.32) ---\nResult: {res['R2']}\nBullet (•) Operations: {res['O2']}\nModel:  {res['M2']}\n",
+                )
+        except ValueError as exc:
+            self.show_error(self.dp_status_lbl, self.dp_output, str(exc))
 
 
 def main():
