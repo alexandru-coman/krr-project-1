@@ -1,76 +1,79 @@
-# KRR Project 1 - Resolution & Davis-Putnam SAT Solver
-**Knowledge Representation and Reasoning (KRR) — 2026**  
-**Faculty of Mathematics and Computer Science, University of Bucharest (FMI UniBuc)**  
-**Student:** Coman Ioan Alexandru  
-**Instructor:** Conf. dr. Marina Anca Cidotă  
+# Resolution prover and Davis-Putnam SAT solver in Prolog
 
----
+[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](./LICENSE)
 
-## 📁 Project Structure
+Two classic automated reasoning procedures written in SWI-Prolog, with a Python (Tkinter) interface to run them and follow each step:
 
-```
-C:/Users/legio/Projects/KRR/Project 1/
-├── src/                          # Core Prolog implementations (NO explanatory comments as mandated)
-│   ├── parser.pl                 # Minimal DCG grammar parser for canonical CNF and FOL terms
-│   ├── resolution_prop.pl        # Propositional resolution prover with C5 p.6/p.7 optimizations
-│   ├── resolution_fol.pl         # First-Order Logic resolution prover (MGU, tautology, subsumption, pure)
-│   ├── davis_putnam.pl           # Davis-Putnam SAT solver (Brachman & Levesque C4 p.30-34, 2 strategies)
-│   └── main.pl                   # Automated test suite runner
-├── gui/
-│   └── app.py                    # Graphical User Interface (Python Tkinter)
-├── tests/                        # Pre-configured canonical test sets (.txt)
-│   ├── s1_prop_1.txt ... 5.txt   # Subject 1 propositional resolution mandatory tests (i - v)
-│   ├── s1_fol_own.txt            # Subject 1 FOL: Own student graduation example
-│   ├── s1_fol_c3_p30.txt         # Subject 1 FOL: Course example (C3 p.30 Three-block problem)
-│   ├── s1_fol_c3_p33.txt         # Subject 1 FOL: Course example (C3 p.33 Peano Plus)
-│   ├── s1_fol_c4_p12.txt         # Subject 1 FOL: Course example (C4 p.12 Hounds/Cats/Mice)
-│   └── s2_dp_1.txt ... 6.txt     # Subject 2 Davis-Putnam mandatory tests (i - vi)
-├── doc/
-│   ├── generate_pdf.py           # Automated PDF compiler using ReportLab
-│   ├── generate_tree_image.py    # Resolution tree figure generator
-│   ├── resolution_tree.png       # Figure 1 for report Section 1.b
-│   ├── oral_defense_guide.md     # Line-by-line Romanian oral defense study guide
-│   ├── report_draft.md           # Markdown draft of the academic report
-│   └── Coman_Ioan_Alexandru_project1.pdf   # Final submission PDF (report + code appendix)
-└── README.md
-```
+- **Resolution** for propositional and first-order logic, with a count of the resolution operations used
+- **Davis-Putnam** satisfiability checking, with two strategies for choosing the next atom
 
----
+Individual project for the Knowledge Representation and Reasoning course (FMI, University of Bucharest, 2026), by Coman Ioan Alexandru. The algorithms follow Brachman and Levesque, *Knowledge Representation and Reasoning* (2004). The [full report](doc/Coman_Ioan_Alexandru_project1.pdf) explains the approach and lists all sources.
 
-## 📐 Input Format
+## How it works
 
-The parser (`src/parser.pl`) implements a DCG grammar for CNF and FOL formulas:
+**Resolution**
+- Input is parsed with a Prolog definite clause grammar (DCG)
+- First-order terms are unified with an occurs check, and variables are renamed apart in each clause
+- Tautologies, subsumed clauses and clauses with pure literals are removed
+- The shortest pair of clauses is resolved first, and no pair is tried twice on the same literal
 
-* **Clauses:** joined with `"and"` (whitespace `' '`, `\t`, `\n`, `\r` allowed around tokens).
-* **Multi-literal or parenthesized clauses:** `(L1 or L2 ...)` with literals joined with `"or"`.
-* **Single literals:** `L` (e.g. `not b`, `e`, `on(a, b)`).
-* **Negation:** `"not "` followed by whitespace (`not a`, `not on(X, Y)`).
-* **Identifiers:** lowercase start (`[a-z][a-zA-Z0-9_]*`) for propositions/constants/functors; uppercase start (`[A-Z][a-zA-Z0-9_]*`) for FOL variables (`var(Name)`). Nested FOL terms use `f(arg1, arg2)` (e.g., `succ(succ(zero))`).
-* **Internal clause representation:** `[Clause1, Clause2, ...]` where each clause is a list of `pos(Term)` / `neg(Term)` literals.
+**Davis-Putnam**
+- `shortest`: picks an atom from the shortest clause
+- `most_balanced`: picks the atom whose positive and negative counts are closest
+- For satisfiable input, it prints the truth values it found
 
----
+## Results
 
-## 🚀 How to Run
+| Resolution test | Proved | Operations |
+| --- | :---: | ---: |
+| Own example (university graduation) | yes | 10 |
+| Three-block problem | yes | 5 |
+| Peano addition | yes | 3 |
+| Hounds, cats and mice | yes | 34 |
 
-### 1. Graphical User Interface (GUI)
-Run the interactive GUI (Python Tkinter):
-```powershell
-python "C:\Users\legio\Projects\KRR\Project 1\gui\app.py"
-```
-Features:
-* **Propositional Resolution tab:** Pick from preset examples (1–5) or load `.txt` files, view step-by-step resolution derivations and total operation count.
-* **FOL Resolution tab:** Run own student graduation example or the 3 course benchmarks (`C3 p.30`, `C3 p.33`, `C4 p.12`), inspect unified resolvents and total operations.
-* **Davis-Putnam tab:** Test satisfiability on benchmark sets, pick between Strategy 1 (**Shortest Clause**, C4 p.32) and Strategy 2 (**Most Balanced Atom**, C4 p.32), compare results and `•` operation counts side-by-side, and inspect truth assignments `{a/true; b/false; ...}`.
+| Davis-Putnam test | Satisfiable | `shortest` | `most_balanced` |
+| --- | :---: | ---: | ---: |
+| 1 | yes | 6 | 5 |
+| 2 | no | 8 | 8 |
+| 3 | no | 8 | 32 |
+| 4 | no | 4 | 4 |
+| 5 | yes | 4 | 3 |
+| 6 | no | 6 | 6 |
 
-### 2. Command Line Automated Test Suite (SWI-Prolog)
-Run all 15 tests across Propositional Resolution, FOL Resolution, and Davis-Putnam:
-```powershell
-swipl -s "C:\Users\legio\Projects\KRR\Project 1\src\main.pl" -g "run_all, halt."
+Starting from the shortest clause finds contradictions early, which is why it is four times faster on test 3.
+
+![Resolution tree for the graduation example](doc/resolution_tree.png)
+
+## Run
+
+You need [SWI-Prolog](https://www.swi-prolog.org/) on your PATH and Python 3 with Tkinter.
+
+```bash
+git clone https://github.com/alexandru-coman/krr-project-1.git
+cd krr-project-1
+
+python gui/app.py                                # graphical interface
+swipl -s src/main.pl -g "run_all, halt."         # all 15 tests in the terminal
 ```
 
-### 3. Re-generating the Final Submission PDF
-```powershell
-python "C:\Users\legio\Projects\KRR\Project 1\doc\generate_pdf.py"
+## Input format
+
+Clauses are joined with `and`, literals with `or`, and negation is written `not`:
+
+```text
+(not a or b) and (c or d) and not b
+(not on(X, Y) or not green(X) or green(Y)) and green(a)
 ```
-The output file is saved as:
-`C:\Users\legio\Projects\KRR\Project 1\doc\Coman_Ioan_Alexandru_project1.pdf`
+
+Names that start with a lowercase letter are constants, functions or predicates. Names that start with an uppercase letter are variables. Terms can be nested, for example `succ(succ(zero))`.
+
+## Files
+
+- `src/`: the parser, both resolution provers, the Davis-Putnam solver and the test runner
+- `gui/app.py`: graphical interface
+- `tests/`: the 15 test inputs
+- `doc/`: the report and the scripts that build it
+
+## License
+
+[MIT](./LICENSE)

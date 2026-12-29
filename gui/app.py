@@ -4,7 +4,8 @@ import subprocess
 import tkinter as tk
 from tkinter import ttk, filedialog
 
-SWIPL_PATH = next((p for p in (r"C:\Users\legio\swipl\bin\swipl.exe", os.path.expanduser(r"~\swipl\bin\swipl.exe")) if os.path.exists(p)), "swipl")
+LOCAL_SWIPL = os.path.expanduser(r"~\swipl\bin\swipl.exe")
+SWIPL_PATH = LOCAL_SWIPL if os.path.exists(LOCAL_SWIPL) else "swipl"
 PROJECT_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 SRC_DIR = os.path.join(PROJECT_DIR, "src")
 TESTS_DIR = os.path.join(PROJECT_DIR, "tests")

@@ -1,5 +1,5 @@
 {
-  "prolog.executablePath": "C:\\Users\\legio\\swipl\\bin\\swipl.exe",
+  "prolog.executablePath": "swipl",
   "prolog.dialect": "swi",
   "prolog.linter.run": "onSave",
   "prolog.syntax.enabled": true,
@@ -7,7 +7,6 @@
     "*.pl": "prolog",
     "*.txt": "plaintext"
   },
-  "python.defaultInterpreterPath": "C:\\Users\\legio\\AppData\\Local\\Programs\\Python\\Python313\\python.exe",
   "python.analysis.autoImportCompletions": true,
   "editor.formatOnSave": true,
   "terminal.integrated.defaultProfile.windows": "PowerShell"
